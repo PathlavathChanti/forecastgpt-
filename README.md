@@ -1,6 +1,7 @@
 # WeatherGPT Frontend (React + Vite)
 
 Responsive weather dashboard with live forecasts from Open-Meteo and location search.
+https://forecastgpt.vercel.app/
 
 ## Run locally
 1. Install Node.js (LTS).
