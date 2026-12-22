@@ -273,17 +273,85 @@ export function Team() {
     </details>
   );
 }
-type Month = { month: string; temp: number; rain: number };
+
+type Readings = { temp: number; rain: number };
+type Comparison = {
+  months: { current: Readings; previous: Readings }[];
+  through: string;
+  partial: boolean;
+};
+type Archive = {
+  time: string[];
+  temperature_2m_mean: (number | null)[];
+  rain_sum: (number | null)[];
+};
+const daysInMonth = (year: number, month: number) =>
+  new Date(Date.UTC(year, month, 0)).getUTCDate();
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+
+function compareMonths(
+  daily: Archive,
+  year: number,
+  endDate: string,
+): Comparison {
+  // The archive may lag by a few days. Only trim missing days at the end.
+  const readings = new Map<string, Readings>();
+  let through = "";
+  daily.time.forEach((date, i) => {
+    const temp = daily.temperature_2m_mean[i];
+    const rain = daily.rain_sum[i];
+    if (
+      date > endDate ||
+      temp == null ||
+      rain == null ||
+      !Number.isFinite(temp) ||
+      !Number.isFinite(rain)
+    )
+      return;
+    readings.set(date, { temp, rain });
+    if (date.startsWith(year + "-") && date > through) through = date;
+  });
+  if (!through) throw Error("No completed days available for this year");
+
+  const lastMonth = Number(through.slice(5, 7));
+  const lastDay = Number(through.slice(8));
+  const partial = lastDay < daysInMonth(year, lastMonth);
+  function summarize(y: number, month: number) {
+    // Match the cutoff for a partial month. Keep leap days in complete months.
+    const days =
+      partial && month === lastMonth ? lastDay : daysInMonth(y, month);
+    const prefix = y + "-" + twoDigits(month) + "-";
+    let temp = 0,
+      rain = 0;
+    for (let day = 1; day <= days; day++) {
+      const reading = readings.get(prefix + twoDigits(day));
+      if (!reading) throw Error("Incomplete monthly observations");
+      temp += reading.temp;
+      rain += reading.rain;
+    }
+    return {
+      temp: Math.round((temp * 10) / days) / 10,
+      rain: Math.round(rain),
+    };
+  }
+  const months = Array.from({ length: lastMonth }, (_, i) => ({
+    current: summarize(year, i + 1),
+    previous: summarize(year - 1, i + 1),
+  }));
+  return { months, through, partial };
+}
+
 async function historyFor(
   place: Place,
   year: number,
+  endDate: string,
   signal: AbortSignal,
-): Promise<Month[]> {
+): Promise<{ daily: Archive; timezone: string }> {
   const params = new URLSearchParams({
     latitude: String(place.latitude),
     longitude: String(place.longitude),
-    start_date: year + "-01-01",
-    end_date: year + "-12-31",
+    start_date: `${year - 1}-01-01`,
+    end_date: endDate,
     daily: "temperature_2m_mean,rain_sum",
     timezone: "auto",
   });
@@ -292,27 +360,7 @@ async function historyFor(
     { signal },
   );
   if (!response.ok) throw Error("Archive unavailable");
-  const { daily } = await response.json();
-  return Array.from({ length: 12 }, (_, i) => {
-    const indexes = daily.time
-      .map((date: string, j: number) =>
-        Number(date.slice(5, 7)) === i + 1 ? j : -1,
-      )
-      .filter((j: number) => j >= 0);
-    if (indexes.length !== new Date(year, i + 1, 0).getDate())
-      throw Error("Missing dates");
-    const sum = (key: string) =>
-      indexes.reduce((total: number, j: number) => {
-        const value = daily[key][j];
-        if (!Number.isFinite(value)) throw Error("Missing reading");
-        return total + value;
-      }, 0);
-    return {
-      month: new Date(year, i, 1).toLocaleString("en", { month: "short" }),
-      temp: Math.round((sum("temperature_2m_mean") * 10) / indexes.length) / 10,
-      rain: Math.round(sum("rain_sum")),
-    };
-  });
+  return response.json();
 }
 export function History({
   place,
@@ -324,43 +372,56 @@ export function History({
   sample: { m: string; t: number; r: number }[];
 }) {
   const { t, locale } = useLanguage();
-  const monthName = (i: number) =>
-    new Date(2020, i, 1).toLocaleString(locale, { month: "short" });
-  const [year, setYear] = useState(new Date().getFullYear() - 2);
+  const [timeZone, setTimeZone] = useState<string>();
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone });
+  const currentYear = Number(today.slice(0, 4));
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const year = selectedYear ?? currentYear;
+  // ISO calendar dates are evaluated at UTC midnight to avoid daylight-saving shifts.
+  const endDate =
+    year === currentYear
+      ? new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
+      : year + "-12-31";
   const [rain, setRain] = useState(false);
-  const [data, setData] = useState<any[]>([]),
-    [failed, setFailed] = useState(false);
+  const [history, setHistory] = useState<Comparison | null>(null);
+  const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     setFailed(false);
-    setData([]);
-    if (demo) {
-      setData(sample.map((d) => ({ month: d.m, current: rain ? d.r : d.t })));
-      return;
-    }
+    setHistory(null);
+    if (demo) return;
     const controller = new AbortController();
-    const key = rain ? "rain" : "temp";
-    Promise.all(
-      [year, year - 1].map((y) => historyFor(place, y, controller.signal)),
-    )
-      .then(([a, b]) => {
-        if (!controller.signal.aborted)
-          setData(
-            a.map((m, i) => ({
-              month: m.month,
-              current: m[key],
-              previous: b[i][key],
-            })),
-          );
+    historyFor(place, year, endDate, controller.signal)
+      .then(({ daily, timezone }) => {
+        if (controller.signal.aborted) return;
+        setTimeZone(timezone);
+        setHistory(compareMonths(daily, year, endDate));
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [place, demo, year, rain, sample, attempt]);
-  const peak = data.length
-    ? data.reduce((a, b) => (a.current > b.current ? a : b))
+  }, [place, demo, year, endDate, attempt]);
+
+  const monthName = (i: number) =>
+    new Date(2020, i, 1).toLocaleString(locale, { month: "short" });
+  const metric = rain ? "rain" : "temp";
+  const data: { current: number; previous?: number }[] = demo
+    ? sample.map((d) => ({ current: rain ? d.r : d.t }))
+    : (history?.months ?? []).map((m) => ({
+        current: m.current[metric],
+        previous: m.previous[metric],
+      }));
+  const complete = !demo && history?.partial ? data.slice(0, -1) : data;
+  const peak = complete.length
+    ? complete.reduce((a, b) => (a.current > b.current ? a : b))
     : null;
+  const shortDate = (date: string) =>
+    new Date(date).toLocaleDateString(locale, {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
   return (
     <section className="field">
       <div className="panel-head">
@@ -382,16 +443,18 @@ export function History({
               aria-label="Comparison years"
               className="mode"
               value={year}
-              onChange={(e) => setYear(+e.target.value)}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setSelectedYear(next === currentYear ? null : next);
+              }}
             >
-              {Array.from(
-                { length: 10 },
-                (_, i) => new Date().getFullYear() - 2 - i,
-              ).map((y) => (
-                <option key={y} value={y}>
-                  {y} vs {y - 1}
-                </option>
-              ))}
+              {Array.from({ length: 12 }, (_, i) => currentYear - i).map(
+                (y) => (
+                  <option key={y} value={y}>
+                    {y} vs {y - 1}
+                  </option>
+                ),
+              )}
             </select>
           )}
         </div>
@@ -403,20 +466,36 @@ export function History({
             {t("Retry")}
           </button>
         </p>
-      ) : peak ? (
+      ) : data.length ? (
         <>
-          <p>
+          <p
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "6px 18px",
+            }}
+          >
             {demo ? (
               t("Sample data")
             ) : (
               <>
-                <b style={{ color: "#81cbff" }}>● {year}</b>　
+                <b style={{ color: "#81cbff" }}>● {year}</b>
                 <b style={{ color: "#ffc276" }}>● {year - 1}</b>
+                {history && !history.through.endsWith("-12-31") && (
+                  <span style={{ color: "#acc0dc" }}>
+                    {shortDate(year + "-01-01")} – {shortDate(history.through)}
+                  </span>
+                )}
               </>
-            )}{" "}
-            · {t(rain ? "Wettest month" : "Warmest month")} {demo ? "" : year} ·{" "}
-            {monthName(data.indexOf(peak))} ({peak.current}
-            {rain ? " mm" : "°C"}).
+            )}
+            {peak && (
+              <span>
+                {t(rain ? "Wettest month" : "Warmest month")} {demo ? "" : year}{" "}
+                · {monthName(data.indexOf(peak))} ({peak.current}
+                {rain ? " mm" : "°C"})
+              </span>
+            )}
           </p>
           <React.Suspense fallback={<p>{t("Loading historical weather…")}</p>}>
             <ClimateChart
