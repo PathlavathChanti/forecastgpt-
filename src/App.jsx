@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { CalendarDays, ChevronRight, Clock, Droplet } from "lucide-react";
+import { ChevronRight, Droplet } from "lucide-react";
 import { condition, WeatherIcon } from "./Landscape";
 import {
   Bar,
@@ -19,7 +19,7 @@ function HourlyChart({ data, mode }) {
   const { t } = useLanguage();
   const isTemp = mode === "temp";
   const unit = isTemp ? "°C" : "%";
-  const color = isTemp ? "#ffc07a" : "#77caff";
+  const color = isTemp ? "#d77a14" : "#237ba5";
   const label = t(isTemp ? "Temperature" : "Rain probability");
   const series = data.map((hour) => ({ ...hour, value: hour[mode] }));
   // Keep each point centred over its hour, including when the row scrolls.
@@ -30,7 +30,7 @@ function HourlyChart({ data, mode }) {
         dir="ltr"
         style={{ minWidth: data.length * 67 }}
       >
-        <ResponsiveContainer width="100%" height={146}>
+        <ResponsiveContainer width="100%" height={128}>
           <AreaChart
             data={series}
             margin={{ left: 0, right: 0, top: 24, bottom: 0 }}
@@ -43,7 +43,7 @@ function HourlyChart({ data, mode }) {
             </defs>
             <CartesianGrid
               vertical={false}
-              stroke="#2a3d55"
+              stroke="#d9e2e4"
               strokeDasharray="3 6"
             />
             <XAxis hide dataKey="time" scale="band" />
@@ -53,8 +53,8 @@ function HourlyChart({ data, mode }) {
             />
             <Tooltip
               contentStyle={{
-                background: "#11243b",
-                border: "1px solid #45617e",
+                background: "#ffffff",
+                border: "1px solid #ccd7dc",
                 borderRadius: 12,
               }}
               formatter={(v) => [numberText(v, unit), label]}
@@ -65,13 +65,14 @@ function HourlyChart({ data, mode }) {
               stroke={color}
               strokeWidth={2.5}
               fill="url(#forecast-fill)"
-              dot={{ r: 3.5, fill: "#101c30", strokeWidth: 2 }}
+              dot={{ r: 3.5, fill: "#ffffff", strokeWidth: 2 }}
               isAnimationActive={false}
               label={{
                 position: "top",
                 offset: 9,
-                fill: "#eff5ff",
-                fontSize: 12,
+                fill: "#1b3541",
+                fontWeight: 650,
+                fontSize: 14,
                 formatter: (v) => numberText(v, isTemp ? "°" : "%"),
               }}
             />
@@ -81,7 +82,7 @@ function HourlyChart({ data, mode }) {
           {data.map((hour) => (
             <div key={hour.stamp} className={hour.now ? "hour now" : "hour"}>
               <span>{hour.time}</span>
-              <WeatherIcon code={hour.code} night={hour.night} size={23} />
+              <WeatherIcon code={hour.code} night={hour.night} size={31} />
               <small>
                 {isTemp && <Droplet size={12} />}
                 {numberText(
@@ -152,7 +153,6 @@ export default function ForecastExplorer({
       <section ref={chart} className="timeline">
         <div className="panel-head">
           <h2 aria-live="polite">
-            <Clock />
             {selected > 0 && day
               ? dateLabel(day.date, true)
               : t("Hourly forecast")}
@@ -169,7 +169,7 @@ export default function ForecastExplorer({
             ))}
           </div>
         </div>
-        {day && (
+        {selected > 0 && day && (
           <div className="day-detail">
             <span>
               <WeatherIcon code={day.code} size={18} />
@@ -194,10 +194,7 @@ export default function ForecastExplorer({
       </section>
       <section>
         <div className="panel-head">
-          <h2>
-            <CalendarDays />
-            {t("7-day forecast")}
-          </h2>
+          <h2>{t("7-day forecast")}</h2>
         </div>
         <div className="weekly-card">
           {days.map((d, i) => (
@@ -209,9 +206,14 @@ export default function ForecastExplorer({
               onClick={() => choose(i)}
             >
               <span className="day-name">
-                {i === 0 ? t("Today") : dateLabel(d.date)}
+                {i === 0
+                  ? t("Today")
+                  : new Date(d.date + "T12:00:00Z").toLocaleDateString(locale, {
+                      weekday: "long",
+                      timeZone: "UTC",
+                    })}
               </span>
-              <WeatherIcon code={d.code} size={21} />
+              <WeatherIcon code={d.code} size={26} />
               <span className="rain-label">
                 <Droplet size={12} />
                 {numberText(d.rain, "%")}
@@ -251,24 +253,24 @@ export function ClimateChart({ data, demo, year, monthName }) {
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={months}>
-        <CartesianGrid vertical={false} stroke="#344056" />
-        <XAxis dataKey="month" stroke="#a8bdd5" fontSize={11} />
-        <YAxis width={38} stroke="#a8bdd5" fontSize={11} />
+        <CartesianGrid vertical={false} stroke="#d6dfe0" />
+        <XAxis dataKey="month" stroke="#55686f" fontSize={11} />
+        <YAxis width={38} stroke="#55686f" fontSize={11} />
         <Tooltip
-          contentStyle={{ background: "#111d30" }}
-          cursor={{ fill: "#21324c" }}
+          contentStyle={{ background: "#fff" }}
+          cursor={{ fill: "#eff4f3" }}
         />
         <Bar
           dataKey="current"
           name={demo ? t("Sample") : String(year)}
-          fill="#81cbff"
+          fill="#157574"
           radius={[4, 4, 0, 0]}
         />
         {!demo && (
           <Bar
             dataKey="previous"
             name={String(year - 1)}
-            fill="#ffc276"
+            fill="#e59b43"
             radius={[4, 4, 0, 0]}
           />
         )}
