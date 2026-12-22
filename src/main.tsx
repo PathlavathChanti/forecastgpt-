@@ -31,7 +31,12 @@ import {
   CloudRain,
   Wind,
   Droplets,
-  Thermometer,
+  Sun,
+  Eye,
+  ChevronDown,
+  ArrowUp,
+  ArrowDown,
+  X,
   Gauge,
   Bell,
   MessageCircle,
@@ -44,16 +49,16 @@ import {
   Leaf,
   Globe2,
   LocateFixed,
-  Sparkles,
 } from "lucide-react";
 import "./style.css";
 import {
-  scenery,
+  Landscape,
+  BrandMark,
   WeatherIcon,
   condition as weatherDescription,
 } from "./Landscape";
 import { demoForecast } from "./demo";
-import { CloudSun, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 const ForecastExplorer = React.lazy(() => import("./App.jsx"));
 type Forecast = { current: any; hourly: any; daily: any; timezone: string };
@@ -85,6 +90,7 @@ const starterQuestions = [
   "Explain today’s weather simply",
   "What is the temperature tomorrow?",
   "What are the local alerts?",
+  "What time is sunset?",
 ];
 function App() {
   const [location, setLocation] = useState<Location>(defaultLocation);
@@ -101,6 +107,20 @@ function App() {
   const { lang, setLang, locale, t } = usePreferences();
   const [gps, setGps] = useState<Location | null>(null);
   const [showCities, setShowCities] = useState(false);
+  const picker = React.useRef<HTMLDivElement>(null);
+  const searchInput = React.useRef<HTMLInputElement>(null);
+  const openLocations = () => {
+    setShowCities(true);
+    requestAnimationFrame(() => searchInput.current?.focus());
+  };
+  useEffect(() => {
+    if (!showCities) return;
+    const dismiss = (e: PointerEvent) => {
+      if (!picker.current?.contains(e.target as Node)) setShowCities(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [showCities]);
   const [searching, setSearching] = useState(false);
   const [enter, setEnter] = useState(false);
   const request = React.useRef(0);
@@ -259,6 +279,9 @@ function App() {
   const locationName =
     (place.gps && place.name !== "GPS" ? t("Near") + " " : "") +
     describe(place, locale);
+  const region = describe(place, locale)
+    .slice(place.name.length)
+    .replace(/^, /, "");
   const checks = current
     ? localChecks(current, forecast.hourly, currentHour)
     : [];
@@ -433,8 +456,30 @@ function App() {
         aq={aq}
       />
     ) : null;
-  const series = (name: string) =>
-    forecast?.hourly[name]?.slice(currentHour, currentHour + 8) ?? [];
+
+  const demoButton = (
+    <button
+      className="mode"
+      aria-pressed={demo}
+      onClick={() => {
+        setForecast(null);
+        setMessages([]);
+        request.current++;
+        setEnter(false);
+        setShowCities(false);
+        setNotice("");
+        setQuery("");
+        setSearch("");
+        setDemo(!demo);
+        window.speechSynthesis?.cancel();
+      }}
+    >
+      {t(demo ? "Exit demo" : "Demo mode")}
+    </button>
+  );
+  const lat = place.latitude.toFixed(3),
+    lon = place.longitude.toFixed(3);
+  const mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=12/${lat}/${lon}`;
   const coordinates = (
     <a
       className="coordinates"
@@ -442,16 +487,7 @@ function App() {
       target="_blank"
       rel="noreferrer"
       title={t("View on map")}
-      href={
-        "https://www.openstreetmap.org/?mlat=" +
-        place.latitude.toFixed(3) +
-        "&mlon=" +
-        place.longitude.toFixed(3) +
-        "#map=12/" +
-        place.latitude.toFixed(3) +
-        "/" +
-        place.longitude.toFixed(3)
-      }
+      href={mapUrl}
     >
       {Math.abs(place.latitude).toFixed(3)}°{place.latitude < 0 ? "S" : "N"} ·{" "}
       {Math.abs(place.longitude).toFixed(3)}°{place.longitude < 0 ? "W" : "E"}{" "}
@@ -473,10 +509,9 @@ function App() {
       >
         <main className="main">
           <header className="topbar">
-            <div className="brand">
-              <CloudSun size={32} />
-              ForecastGPT
-            </div>
+            <button className="brand" onClick={() => setSection("Overview")}>
+              <BrandMark /> ForecastGPT
+            </button>
             <nav>
               {nav.map((item) => (
                 <button
@@ -485,7 +520,7 @@ function App() {
                   className={section === item.name ? "selected" : ""}
                   onClick={() => setSection(item.name)}
                 >
-                  <item.icon size={17} />
+                  <item.icon size={17} aria-hidden="true" />
                   {t(item.name)}
                   {item.name === "Alerts" && checks.length > 0 && (
                     <span className="badge">{checks.length}</span>
@@ -493,8 +528,151 @@ function App() {
                 </button>
               ))}
             </nav>
+            <div
+              className={
+                showCities ? "location-picker open" : "location-picker"
+              }
+              ref={picker}
+              onBlur={(e) => {
+                if (
+                  e.relatedTarget &&
+                  !e.currentTarget.contains(e.relatedTarget)
+                )
+                  setShowCities(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setShowCities(false);
+                  setEnter(false);
+                }
+              }}
+            >
+              <button
+                className="mobile-search"
+                aria-label={t("Search worldwide")}
+                aria-expanded={showCities}
+                onClick={() =>
+                  showCities ? setShowCities(false) : openLocations()
+                }
+              >
+                {showCities ? <X size={22} /> : <Search size={21} />}
+              </button>
+              <div className="search-wrap">
+                <Search size={18} />
+                <input
+                  value={search}
+                  onChange={(event) => {
+                    request.current++;
+                    setNotice("");
+                    setShowCities(true);
+                    setEnter(false);
+                    setMatches([]);
+                    setSearch(event.target.value);
+                  }}
+                  onFocus={() => setShowCities(true)}
+                  onClick={() => setShowCities(true)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setSearch("");
+                      setShowCities(false);
+                      setEnter(false);
+                      event.currentTarget.blur();
+                    } else if (
+                      event.key === "Enter" &&
+                      search.trim().length >= 2
+                    )
+                      setEnter(true);
+                  }}
+                  ref={searchInput}
+                  autoComplete="off"
+                  aria-controls={showCities ? "location-list" : undefined}
+                  type="search"
+                  placeholder={t("Search a city or location…")}
+                  aria-label={t("Search a city or location…")}
+                />
+
+                {search && (
+                  <button
+                    type="button"
+                    className="close-search"
+                    aria-label={t("Search worldwide")}
+                    onClick={() => {
+                      setSearch("");
+                      setEnter(false);
+                      openLocations();
+                    }}
+                  >
+                    <X size={17} />
+                  </button>
+                )}
+                <button
+                  className="gps"
+                  onClick={locate}
+                  title={t("Use my location")}
+                  aria-label={t("Use my location")}
+                >
+                  <LocateFixed size={19} />
+                </button>
+              </div>
+              {showCities && (
+                <div className="search-results" id="location-list">
+                  {search.trim().length >= 2 ? (
+                    <>
+                      {matches.map((place, index) => (
+                        <button
+                          onClick={() => selectLocation(place)}
+                          key={`${place.latitude}-${place.longitude}-${index}`}
+                        >
+                          <MapPin size={16} />
+                          {place.name}
+                          <span>
+                            {[place.admin1, place.country || place.country_code]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </span>
+                        </button>
+                      ))}
+                      {searchError && (
+                        <div className="no-results">{t(searchError)}</div>
+                      )}
+                      {!searchError && matches.length === 0 && (
+                        <div className="no-results">
+                          {t(
+                            searching
+                              ? "Searching locations…"
+                              : "No places found",
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button className="locate" onClick={locate}>
+                        <LocateFixed size={18} />
+                        {t("Use my location")}
+                      </button>
+                      <h3>{t("World cities")}</h3>
+                      <div className="world">
+                        {shortcuts.map((c) => (
+                          <button
+                            key={c.name}
+                            onClick={() => selectLocation(c)}
+                          >
+                            {describe(c, locale)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="place-actions">
+                        {coordinates}
+                        {demoButton}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="top-actions">
-              <Globe2 size={17} />
+              <Globe2 size={18} />
               <select
                 value={lang}
                 onChange={(event) => setLang(event.target.value)}
@@ -506,129 +684,20 @@ function App() {
                   </option>
                 ))}
               </select>
+              <ChevronDown size={14} />
             </div>
           </header>
           <div className="content">
-            <div className="welcome">
-              <div>
-                <h1>
-                  {section === "Overview" ? t("Weather overview") : t(section)}
-                </h1>
-                <span>
-                  {localDate} {localTime && " · " + localTime}
-                </span>
-              </div>
-              <div className="search-wrap">
-                <Search size={18} />
-                <input
-                  value={search}
-                  onChange={(event) => {
-                    request.current++;
-                    setNotice("");
-                    setShowCities(false);
-                    setEnter(false);
-                    setMatches([]);
-                    setSearch(event.target.value);
-                  }}
-                  onKeyDown={(event) =>
-                    event.key === "Escape"
-                      ? setSearch("")
-                      : event.key === "Enter" && setEnter(true)
-                  }
-                  placeholder={t("Search a city or location…")}
-                  aria-label={t("Search a city or location…")}
-                />
-                {search.trim().length >= 2 && (
-                  <div className="search-results">
-                    {matches.map((place, index) => (
-                      <button
-                        onClick={() => selectLocation(place)}
-                        key={`${place.latitude}-${place.longitude}-${index}`}
-                      >
-                        <MapPin size={16} />
-                        {place.name}
-                        <span>
-                          {[place.admin1, place.country || place.country_code]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </span>
-                      </button>
-                    ))}
-                    {searchError && (
-                      <div className="no-results">{t(searchError)}</div>
-                    )}
-                    {!searchError && matches.length === 0 && (
-                      <div className="no-results">
-                        {t(
-                          searching
-                            ? "Searching locations…"
-                            : "No places found",
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {search && (
-                  <button
-                    type="button"
-                    className="close-search"
-                    aria-label={t("Search a city or location…")}
-                    onClick={() => {
-                      setSearch("");
-                      setEnter(false);
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-              <div className="place-actions">
-                <button className="gps" onClick={locate}>
-                  <LocateFixed size={16} />
-                  {t("Use my location")}
-                </button>
-                <button
-                  aria-expanded={showCities}
-                  onClick={() => {
-                    setShowCities(!showCities);
-                    setSearch("");
-                  }}
-                >
-                  <Globe2 size={16} />
-                  {t("World cities")}
-                </button>
-              </div>
-
-              <button
-                className="mode"
-                onClick={() => {
-                  setForecast(null);
-                  setMessages([]);
-                  request.current++;
-                  setEnter(false);
-                  setShowCities(false);
-                  setNotice("");
-                  setQuery("");
-                  setSearch("");
-                  setDemo(!demo);
-                  window.speechSynthesis?.cancel();
-                }}
-              >
-                {t(demo ? "Exit demo" : "Demo mode")}
-              </button>
-            </div>
             {section !== "Overview" && (
               <div className="placebar">
-                <div className="place-title" aria-live="polite">
-                  <MapPin size={18} />
-                  <div>
-                    <small>
-                      {t(place.gps ? "Current location" : "Forecast for")}
-                    </small>
-                    <strong>{locationName}</strong>
-                  </div>
+                <h1>{t(section)}</h1>
+                <div className="place-title">
+                  <button onClick={openLocations}>
+                    <MapPin size={17} /> {locationName}{" "}
+                    <ChevronDown size={16} />
+                  </button>
+                  {coordinates}
                 </div>
-                {coordinates}{" "}
               </div>
             )}
             {gps && !place.gps && (
@@ -637,20 +706,19 @@ function App() {
                 <ArrowUpRight size={13} />
               </button>
             )}
-            {showCities && (
-              <div className="world">
-                {shortcuts.map((c) => (
-                  <button key={c.name} onClick={() => selectLocation(c)}>
-                    {describe(c, locale)}
-                  </button>
-                ))}
-              </div>
-            )}
             {["Bodo", "Kashmiri"].includes(lang) && (
               <small>* Partial translation · English fallback</small>
             )}
             {demo && (
-              <p className="notice">{t("Demo readings for Hyderabad")}</p>
+              <div className="notice">
+                {t("Demo readings for Hyderabad")}
+                <button
+                  className="mode"
+                  onClick={() => selectLocation(location)}
+                >
+                  {t("Exit demo")}
+                </button>
+              </div>
             )}
             {notice && (
               <div role="status" className="notice">
@@ -675,52 +743,68 @@ function App() {
                       : "weather-hero"
                   }
                 >
-                  {scenery}
-                  <div className="haze" aria-hidden="true" />
-                  {["Rain", "Drizzle", "Thunderstorm", "Snow"].includes(
-                    weatherDescription(weatherCode),
-                  ) && (
-                    <div
-                      className={
-                        weatherDescription(weatherCode) === "Snow"
-                          ? "flakes"
-                          : "showers"
-                      }
-                      aria-hidden="true"
-                    />
-                  )}
+                  <Landscape
+                    latitude={place.latitude}
+                    longitude={place.longitude}
+                    india={place.country_code === "IN"}
+                    night={current?.is_day === 0}
+                    sky={weatherDescription(weatherCode)}
+                  />
                   <div className="scene-content">
                     <div className="city" aria-live="polite">
-                      <div className="place-title">
-                        <MapPin size={21} />
-                        <strong>{locationName}</strong>
-                      </div>
-                      <span className="status">
-                        {demo
-                          ? t("Sample")
-                          : current
-                            ? t("LIVE FORECAST")
-                            : loading
-                              ? "…"
-                              : "—"}
+                      <h1 className="place-title">
+                        <button
+                          onClick={openLocations}
+                          aria-label={locationName}
+                        >
+                          {place.gps && (
+                            <LocateFixed
+                              size={20}
+                              aria-label={t("Current location")}
+                            />
+                          )}
+                          {place.gps && place.name !== "GPS"
+                            ? t("Near") + " "
+                            : ""}
+                          {city}
+                          <ChevronDown size={23} />
+                        </button>
+                      </h1>
+                      <a
+                        href={mapUrl}
+                        className="region"
+                        target="_blank"
+                        rel="noreferrer"
+                        title={t("View on map")}
+                      >
+                        {region || t("View on map")} <ArrowUpRight size={13} />
+                      </a>
+                    </div>
+                    <div className="dateline">
+                      <span>
+                        {localDate}
+                        {localTime && " · " + localTime}
                       </span>
                       {!demo && (
                         <button
                           className="refresh"
                           aria-label={t("Refresh forecast")}
+                          title={
+                            t("Refresh forecast") +
+                            " · " +
+                            t("Last updated") +
+                            " " +
+                            updatedAt
+                          }
                           disabled={loading}
                           onClick={() => setRetry(retry + 1)}
                         >
-                          <RefreshCw size={16} />
+                          <RefreshCw size={14} />
                         </button>
                       )}
                     </div>
-                    <div className="map-row">
-                      {place.gps && <span>{t("Current location")} · </span>}
-                      {coordinates}
-                    </div>
                     <div className="reading">
-                      <strong>
+                      <strong dir="ltr">
                         {numberText(current?.temperature_2m)}
                         <sup>°C</sup>
                       </strong>
@@ -731,7 +815,7 @@ function App() {
                               <WeatherIcon
                                 code={weatherCode}
                                 night={!current.is_day}
-                                size={28}
+                                size={36}
                               />{" "}
                               {t(weatherDescription(weatherCode))}
                             </>
@@ -746,10 +830,11 @@ function App() {
                           {current
                             ? `${Math.round(current.apparent_temperature)}°`
                             : "—"}{" "}
-                          ·{" "}
-                          <span>
-                            ↑ {numberText(dailyForecast[0]?.high)}° · ↓{" "}
-                            {numberText(dailyForecast[0]?.low)}°
+                          <span dir="ltr">
+                            <ArrowUp size={15} />
+                            {numberText(dailyForecast[0]?.high, "°")}
+                            <ArrowDown size={15} />
+                            {numberText(dailyForecast[0]?.low, "°")}
                           </span>
                         </div>
                       </div>
@@ -777,57 +862,42 @@ function App() {
                           </b>
                         </span>
                       </div>
-                      <div className="hero-foot-right">
-                        {demo
-                          ? t("Sample")
-                          : updatedAt
-                            ? `${t("Provider update")} ${updatedAt} ${t("local")}`
-                            : loading
-                              ? t("Fetching latest forecast…")
-                              : t("Update time unavailable")}{" "}
-                      </div>
                     </div>
                   </div>
                 </div>
                 <div className="metrics-grid">
                   <Metric
                     icon={<Droplets />}
-                    series={series("relative_humidity_2m")}
                     label={t("Humidity")}
                     value={numberText(current?.relative_humidity_2m, "%")}
                     sub={t("Current relative humidity")}
                   />
                   <Metric
                     icon={<Wind />}
-                    series={series("wind_speed_10m")}
                     label={t("Wind speed")}
                     value={numberText(current?.wind_speed_10m, " km/h")}
                     sub={t("Current surface wind")}
                   />
                   <Metric
                     icon={<CloudRain />}
-                    series={series("precipitation_probability")}
                     label={t("Rain probability")}
                     value={numberText(rainChance, "%")}
                     sub={t("Current local hour")}
                   />
                   <Metric
                     icon={<Gauge />}
-                    series={series("surface_pressure")}
                     label={t("Pressure")}
                     value={numberText(current?.surface_pressure, " hPa")}
                     sub={t("Surface pressure")}
                   />
                   <Metric
-                    icon={<Thermometer />}
-                    series={series("uv_index")}
+                    icon={<Sun />}
                     label={t("UV index")}
                     value={Number.isFinite(uv) ? String(uv) : "—"}
                     sub={t("Hourly forecast")}
                   />
                   <Metric
-                    icon={<Globe2 />}
-                    series={series("visibility")}
+                    icon={<Eye />}
                     label={t("Visibility")}
                     value={
                       !Number.isFinite(visibility)
@@ -869,13 +939,10 @@ function App() {
                     loading={loading}
                   />
                 </React.Suspense>
-                {planning}
                 <div className="bottom-grid">
+                  {planning}
                   <div className="assistant-preview">
                     <div className="assistant-heading">
-                      <div className="ai-badge">
-                        <Sparkles size={18} />
-                      </div>
                       <div>
                         <h3>{t("Ask ForecastGPT")}</h3>
                         <p>{t("Answers based on the current forecast.")}</p>
@@ -916,41 +983,11 @@ function App() {
                       </button>
                     </div>
                   </div>
-                  <div className="access-card">
-                    <div className="access-icon">
-                      <Globe2 size={21} />
-                    </div>
-                    <h3>{t("Weather for everyone")}</h3>
-                    <p>
-                      {t(
-                        "Explore language options and voice input designed to make weather information more accessible.",
-                      )}
-                    </p>
-                    <button
-                      onClick={() => {
-                        setSection("AI Assistant");
-                        window.scrollTo(0, 0);
-                      }}
-                    >
-                      {t("Try voice assistant")} <ChevronRight size={16} />
-                    </button>
-                  </div>
                 </div>
               </>
             )}
             {section === "AI Assistant" && (
               <div className="page-panel chat-page">
-                <div className="page-head">
-                  <div className="ai-badge">
-                    <Sparkles />
-                  </div>
-                  <div>
-                    <h2>{t("ForecastGPT Assistant")}</h2>
-                    <p>
-                      {t("Ask questions using everyday language")} · {city}
-                    </p>
-                  </div>
-                </div>
                 <div
                   className="chat-log"
                   ref={chat}
@@ -959,7 +996,7 @@ function App() {
                 >
                   {messages.length === 0 ? (
                     <div className="empty-chat">
-                      <Sparkles size={34} />
+                      <BrandMark />
                       <h3>{t("What would you like to know?")}</h3>
                       <p>
                         {t(
@@ -981,9 +1018,7 @@ function App() {
                   ) : (
                     messages.map((message, index) => (
                       <div key={index} className={`message ${message.role}`}>
-                        <div className="message-avatar">
-                          {message.role === "user" ? t("You") : "✦"}
-                        </div>
+                        {message.role === "assistant" && <BrandMark />}
                         <div>
                           <label>
                             {message.role === "user" ? t("You") : "ForecastGPT"}
@@ -1049,39 +1084,50 @@ function App() {
             )}
             {section === "Alerts" && (
               <>
-                {planning || (
-                  <p>
-                    {t(loading ? "Loading forecast…" : "Forecast unavailable")}
-                  </p>
-                )}
-                <Emergency place={place} />
+                <div className="alerts-layout">
+                  {planning || (
+                    <p>
+                      {t(
+                        loading ? "Loading forecast…" : "Forecast unavailable",
+                      )}
+                    </p>
+                  )}
+                  <Emergency place={place} />
+                </div>
               </>
             )}
             {section === "Climate Insights" && (
-              <History
-                key={place.name}
-                place={place}
-                demo={demo}
-                sample={climate}
-              />
+              <div className="history">
+                <History
+                  key={place.name}
+                  place={place}
+                  demo={demo}
+                  sample={climate}
+                />
+              </div>
             )}
-            <Team />
+            <div className="credits">
+              <Team />
+              {demoButton}
+            </div>
             <footer>
-              ForecastGPT · {demo ? t("Sample data") : t("Live forecast by")}{" "}
-              <a
-                href="https://open-meteo.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open-Meteo
-              </a>
-              <a
-                href="https://www.geonames.org/"
-                rel="noreferrer"
-                target="_blank"
-              >
-                GeoNames CC BY 4.0
-              </a>
+              <div>
+                ForecastGPT · {demo ? t("Sample data") : t("Live forecast by")}{" "}
+                <a
+                  href="https://open-meteo.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open-Meteo
+                </a>
+                <a
+                  href="https://www.geonames.org/"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  GeoNames CC BY 4.0
+                </a>
+              </div>
               <span>{t("Forecasts are estimates, not official warnings")}</span>
             </footer>
           </div>
@@ -1096,52 +1142,22 @@ function Metric({
   label,
   value,
   sub,
-  series,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   sub: string;
-  series: number[];
 }) {
-  const { t } = useLanguage();
-  const min = Math.min(...series),
-    span = Math.max(...series) - min;
-  const trend =
-    series.length > 1 && series.every(Number.isFinite)
-      ? series
-          .map((n, i) => {
-            const y = span === 0 ? 13 : 23 - (20 * (n - min)) / span;
-            return (i * 70) / (series.length - 1) + "," + y;
-          })
-          .join(" ")
-      : "";
+  const [reading, unit] = value.split(" ");
   return (
     <div className="metric" title={sub}>
-      <div className="metric-icon">{icon}</div>
+      {icon}
       <div className="metric-text">
         <span>{label}</span>
-        <b>{value}</b>
+        <b>
+          {reading} {unit && <small>{unit}</small>}
+        </b>
       </div>
-      {trend && (
-        <svg
-          className="spark"
-          viewBox="0 0 70 26"
-          role="img"
-          aria-label={
-            t("Hourly forecast") + " · " + label + " · " + series.join(", ")
-          }
-        >
-          <polyline
-            points={trend}
-            stroke="currentColor"
-            strokeWidth="2.4"
-            fill="none"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
     </div>
   );
 }
