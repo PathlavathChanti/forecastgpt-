@@ -246,16 +246,13 @@ export default function ForecastExplorer({
 
 export function ClimateChart({ data, demo, year, monthName }) {
   const { t } = useLanguage();
+  // Recharts may skip ticks on narrow screens. Label the original months first.
+  const months = data.map((entry, i) => ({ ...entry, month: monthName(i) }));
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <BarChart data={data}>
+      <BarChart data={months}>
         <CartesianGrid vertical={false} stroke="#344056" />
-        <XAxis
-          tickFormatter={(_, i) => monthName(i)}
-          dataKey="month"
-          stroke="#a8bdd5"
-          fontSize={11}
-        />
+        <XAxis dataKey="month" stroke="#a8bdd5" fontSize={11} />
         <YAxis width={38} stroke="#a8bdd5" fontSize={11} />
         <Tooltip
           contentStyle={{ background: "#111d30" }}
