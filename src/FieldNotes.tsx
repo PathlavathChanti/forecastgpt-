@@ -125,8 +125,8 @@ export function Planner({
       </div>
       <div className="field-row">
         <div>
-          <small>{summary}</small>
           <p>{tip}</p>
+          <small>{summary}</small>
           {profile === 2 && place.country_code === "IN" && (
             <a href="https://incois.gov.in/" target="_blank" rel="noreferrer">
               INCOIS <ArrowUpRight size={13} />
@@ -185,7 +185,7 @@ export function Emergency({ place }: { place: Place }) {
   const { t } = useLanguage();
   const india = place.country_code === "IN";
   return (
-    <section className="field">
+    <section className="field emergency">
       <h2>
         {t("Emergency information")} · {place.name}
       </h2>
@@ -480,10 +480,10 @@ export function History({
               t("Sample data")
             ) : (
               <>
-                <b style={{ color: "#81cbff" }}>● {year}</b>
-                <b style={{ color: "#ffc276" }}>● {year - 1}</b>
+                <b style={{ color: "#146765" }}>● {year}</b>
+                <b style={{ color: "#99520d" }}>● {year - 1}</b>
                 {history && !history.through.endsWith("-12-31") && (
-                  <span style={{ color: "#acc0dc" }}>
+                  <span style={{ color: "#52656d" }}>
                     {shortDate(year + "-01-01")} – {shortDate(history.through)}
                   </span>
                 )}
