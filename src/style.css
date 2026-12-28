@@ -124,8 +124,6 @@ nav button,
 .notice,
 .placebar,
 .back-gps,
-.team summary,
-.credits,
 footer,
 .panel-head,
 .switch,
@@ -323,7 +321,6 @@ input::-webkit-search-cancel-button {
 }
 .place-actions,
 .placebar,
-.credits,
 footer {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -696,6 +693,7 @@ footer {
   color: var(--teal);
 }
 .timeline {
+  min-width: 0;
   scroll-margin-top: 20px;
 }
 .day-detail {
@@ -849,7 +847,6 @@ footer {
 .field p small,
 .assistant-heading p,
 .demo-note,
-.team small,
 .empty-chat p {
   font-size: 14px;
   color: var(--soft);
@@ -1054,46 +1051,9 @@ footer {
   margin-top: 12px;
   font-size: 13px;
 }
-.credits {
-  align-items: flex-start;
-  padding-block: 18px;
-}
-.team {
-  flex: 1;
-  font-size: 15px;
-}
-.team summary {
-  list-style: none;
-  cursor: pointer;
-  padding-block: 6px;
-  gap: 12px;
-  color: var(--soft);
-}
-.team summary::-webkit-details-marker {
-  display: none;
-}
-.team summary span {
-  font-weight: 600;
-  color: var(--teal);
-}
-.team summary:after {
-  content: "+";
-  font-weight: 600;
-  color: var(--teal);
-}
-.team[open] summary:after {
-  content: "−";
-}
-.team h3 {
-  margin: 16px 0 8px;
-}
-.team ol {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding-inline-start: 22px;
-  gap: 8px 28px;
-}
 footer {
+  flex-wrap: wrap;
+  gap: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
   line-height: 1.7;
@@ -1452,9 +1412,6 @@ footer a + a {
   .alerts-layout {
     padding-block: 21px;
   }
-  .team ol {
-    grid-template-columns: 1fr 1fr;
-  }
   .history {
     margin: 22px 0;
   }
@@ -1493,19 +1450,6 @@ footer a + a {
   }
   .air a {
     margin-inline-start: 0;
-  }
-  .team summary span {
-    display: none;
-  }
-  .credits {
-    padding-block: 13px;
-    gap: 3px 12px;
-  }
-  .team {
-    min-width: 180px;
-  }
-  .team summary {
-    font-size: 13px;
   }
   .suggestions,
   .assistant-preview .suggestions {
@@ -1663,9 +1607,6 @@ footer a + a {
   }
   .field-row {
     margin-block: 4px 15px;
-  }
-  .team ol {
-    grid-template-columns: 1fr;
   }
   .chat-input.large {
     padding-inline-start: 11px;
