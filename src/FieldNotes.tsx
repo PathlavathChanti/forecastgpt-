@@ -9,7 +9,6 @@ import {
   Footprints,
   Volume2,
   ArrowUpRight,
-  Users,
 } from "lucide-react";
 const ClimateChart = React.lazy(() =>
   import("./App.jsx").then((module) => ({ default: module.ClimateChart })),
@@ -240,37 +239,6 @@ export function Emergency({ place }: { place: Place }) {
         </small>
       </p>
     </section>
-  );
-}
-
-const students = [
-  "Ankit Singh",
-  "Sumanth Jupudi",
-  "Shahid Mulla",
-  "Shaik Jakeer Hussain",
-  "Pathlavath Chanti",
-  "Palakurthi Sampath Sai",
-];
-export function Team() {
-  const { t } = useLanguage();
-  return (
-    <details className="team">
-      <summary>
-        <Users size={18} /> {t("Project team")} · Lovely Professional University{" "}
-        <span>{t("6 students")}</span>
-      </summary>
-      <h3>ForecastGPT</h3>
-      <p>
-        An AI-Inspired Mobile Application for Weather Forecasting Alerts and
-        Climate Information
-      </p>
-      <ol>
-        {students.map((name) => (
-          <li key={name}>{name}</li>
-        ))}
-      </ol>
-      <small>Department of Computer Science · Punjab, India</small>
-    </details>
   );
 }
 
