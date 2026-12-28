@@ -19,7 +19,6 @@ import {
   Listen,
   Emergency,
   History,
-  Team,
   useAir,
 } from "./FieldNotes";
 import React, { useEffect, useState } from "react";
@@ -1106,10 +1105,6 @@ function App() {
                 />
               </div>
             )}
-            <div className="credits">
-              <Team />
-              {demoButton}
-            </div>
             <footer>
               <div>
                 ForecastGPT · {demo ? t("Sample data") : t("Live forecast by")}{" "}
@@ -1129,6 +1124,7 @@ function App() {
                 </a>
               </div>
               <span>{t("Forecasts are estimates, not official warnings")}</span>
+              {demoButton}
             </footer>
           </div>
         </main>
