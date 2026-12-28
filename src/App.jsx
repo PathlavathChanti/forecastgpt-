@@ -119,14 +119,13 @@ export default function ForecastExplorer({
   const highs = days.map((d) => d.high).filter(Number.isFinite);
   const minimum = Math.min(...lows);
   const spread = Math.max(1, Math.max(...highs) - minimum);
-  // Today starts at the current local hour. Future days use three-hour intervals.
+  // Show 24 hours from now or every available hour of the selected date.
   const hours = day
     ? hourly.time.flatMap((stamp, i) => {
         if (
           selected === 0
-            ? i < currentHour || i >= currentHour + 8
-            : !stamp.startsWith(day.date) ||
-              Number(stamp.slice(11, 13)) % 3 !== 0
+            ? i < currentHour || i >= currentHour + 24
+            : !stamp.startsWith(day.date)
         )
           return [];
         const now = i === currentHour;
